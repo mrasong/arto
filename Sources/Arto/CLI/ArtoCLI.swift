@@ -5,12 +5,14 @@ enum CLICommand: Equatable, Sendable {
         files: [String],
         format: OutputFormat?,
         prefix: String?,
+        slug: String?,
         disableWebP: Bool,
         copyToClipboard: Bool,
         json: Bool
     )
     case clipboard(
         format: OutputFormat?,
+        prefix: String?,
         copyToClipboard: Bool,
         json: Bool
     )
@@ -88,7 +90,9 @@ enum ArtoCLI {
 
     Options:
       -f, --format <url|markdown|html>    Override output format
-          --prefix <path>                 Override object key prefix (upload)
+          --prefix <path>                 Override object key prefix (upload/clipboard)
+      -t, --tmp                           Upload under 't/' prefix (overrides --prefix)
+          --slug <name>                   Custom filename slug (single-file upload)
           --no-webp                       Skip WebP conversion (upload)
           --no-copy                       Do not copy result to clipboard
       -n, --limit <N>                     Max history items to display (default: 10)
@@ -181,13 +185,19 @@ enum ArtoCLI {
             return await runTest()
         case .delete(let keys, let json):
             return await runDelete(keys: keys, json: json)
-        case .clipboard(let format, let copyToClipboard, let json):
-            return await runClipboard(format: format, copyToClipboard: copyToClipboard, json: json)
-        case .upload(let files, let format, let prefix, let disableWebP, let copyToClipboard, let json):
+        case .clipboard(let format, let prefix, let copyToClipboard, let json):
+            return await runClipboard(
+                format: format,
+                prefix: prefix,
+                copyToClipboard: copyToClipboard,
+                json: json
+            )
+        case .upload(let files, let format, let prefix, let slug, let disableWebP, let copyToClipboard, let json):
             return await runUpload(
                 files: files,
                 format: format,
                 prefix: prefix,
+                slug: slug,
                 disableWebP: disableWebP,
                 copyToClipboard: copyToClipboard,
                 json: json
@@ -256,6 +266,8 @@ enum ArtoCLI {
 
     private static func parseClipboard(_ args: [String]) throws -> CLICommand {
         var format: OutputFormat?
+        var prefix: String?
+        var useTmp = false
         var copyToClipboard = true
         var json = false
         var index = 0
@@ -270,6 +282,12 @@ enum ArtoCLI {
                     throw CLIParseError.invalidValue(flag: arg, value: args[index])
                 }
                 format = parsed
+            case "--prefix":
+                index += 1
+                guard index < args.count else { throw CLIParseError.missingValue(arg) }
+                prefix = args[index]
+            case "-t", "--tmp":
+                useTmp = true
             case "--no-copy":
                 copyToClipboard = false
             case "--json":
@@ -279,13 +297,18 @@ enum ArtoCLI {
             }
             index += 1
         }
-        return .clipboard(format: format, copyToClipboard: copyToClipboard, json: json)
+        if useTmp {
+            prefix = "t"
+        }
+        return .clipboard(format: format, prefix: prefix, copyToClipboard: copyToClipboard, json: json)
     }
 
     private static func parseUpload(_ args: [String]) throws -> CLICommand {
         var files: [String] = []
         var format: OutputFormat?
         var prefix: String?
+        var useTmp = false
+        var slug: String?
         var disableWebP = false
         var copyToClipboard = true
         var json = false
@@ -313,6 +336,15 @@ enum ArtoCLI {
                     index += 1
                     guard index < args.count else { throw CLIParseError.missingValue(arg) }
                     prefix = args[index]
+                case "-t", "--tmp":
+                    useTmp = true
+                case "--slug":
+                    index += 1
+                    guard index < args.count else { throw CLIParseError.missingValue(arg) }
+                    guard let sanitized = ImageProcessor.sanitizeSlug(args[index]) else {
+                        throw CLIParseError.invalidValue(flag: arg, value: args[index])
+                    }
+                    slug = sanitized
                 case "--no-webp":
                     disableWebP = true
                 case "--no-copy":
@@ -331,11 +363,18 @@ enum ArtoCLI {
         guard !files.isEmpty else {
             throw CLIParseError.missingArguments("Usage: arto upload <file...> [options]")
         }
+        if slug != nil && files.count > 1 {
+            throw CLIParseError.missingArguments("--slug can only be used when uploading a single file.")
+        }
+        if useTmp {
+            prefix = "t"
+        }
 
         return .upload(
             files: files,
             format: format,
             prefix: prefix,
+            slug: slug,
             disableWebP: disableWebP,
             copyToClipboard: copyToClipboard,
             json: json
@@ -473,6 +512,7 @@ enum ArtoCLI {
     @MainActor
     private static func runClipboard(
         format: OutputFormat?,
+        prefix: String?,
         copyToClipboard: Bool,
         json: Bool
     ) async -> Int32 {
@@ -501,7 +541,8 @@ enum ArtoCLI {
         return await uploadPayloads(
             items,
             formatOverride: format,
-            prefixOverride: nil,
+            prefixOverride: prefix,
+            slugOverride: nil,
             disableWebP: false,
             copyToClipboard: copyToClipboard,
             json: json
@@ -513,6 +554,7 @@ enum ArtoCLI {
         files: [String],
         format: OutputFormat?,
         prefix: String?,
+        slug: String?,
         disableWebP: Bool,
         copyToClipboard: Bool,
         json: Bool
@@ -532,6 +574,7 @@ enum ArtoCLI {
             payloads,
             formatOverride: format,
             prefixOverride: prefix,
+            slugOverride: slug,
             disableWebP: disableWebP,
             copyToClipboard: copyToClipboard,
             json: json
@@ -543,6 +586,7 @@ enum ArtoCLI {
         _ payloads: [(Data, String?)],
         formatOverride: OutputFormat?,
         prefixOverride: String?,
+        slugOverride: String?,
         disableWebP: Bool,
         copyToClipboard: Bool,
         json: Bool
@@ -595,7 +639,8 @@ enum ArtoCLI {
                     )
                     let key = ImageProcessor.generateObjectKey(
                         processed: processed,
-                        prefix: processingConfig.trimmedPathPrefix
+                        prefix: processingConfig.trimmedPathPrefix,
+                        customSlug: slugOverride
                     )
                     return (processed, key)
                 }.value

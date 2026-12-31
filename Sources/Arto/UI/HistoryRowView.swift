@@ -23,11 +23,7 @@ struct HistoryRowView: View {
     }
 
     private var displayKey: String {
-        let components = item.key.split(separator: "/")
-        if components.count >= 2 {
-            return components.suffix(2).joined(separator: "/")
-        }
-        return item.key
+        item.key
     }
 
     var body: some View {

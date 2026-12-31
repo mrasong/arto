@@ -50,41 +50,75 @@ struct ImageProcessor: Sendable {
         return nil
     }
 
-    static func generateObjectKey(processed: ProcessedImage, prefix: String, date: Date = Date()) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        let components = calendar.dateComponents([.year, .month], from: date)
-        let year = String(format: "%04d", components.year ?? 1970)
-        let month = String(format: "%02d", components.month ?? 1)
+    static func generateObjectKey(
+        processed: ProcessedImage,
+        prefix: String,
+        customSlug: String? = nil
+    ) -> String {
         let cleanPrefix = prefix
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
-        let filename = "\(processed.contentHash).\(processed.fileExtension)"
+        let stem = customSlug.flatMap(sanitizeSlug) ?? processed.contentHash
+        let filename = "\(stem).\(processed.fileExtension)"
         if cleanPrefix.isEmpty {
-            return "\(year)/\(month)/\(filename)"
+            return filename
         }
-        return "\(cleanPrefix)/\(year)/\(month)/\(filename)"
+        return "\(cleanPrefix)/\(filename)"
     }
 
-    static func base36Hash(_ data: Data, length: Int = 10) -> String {
-        let digest = Array(SHA256.hash(data: data))
-        var value: UInt64 = 0
-        for byte in digest.prefix(8) {
-            value = (value << 8) | UInt64(byte)
+    static func sanitizeSlug(_ raw: String) -> String? {
+        let lowered = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard !lowered.isEmpty else { return nil }
+
+        var output = ""
+        output.reserveCapacity(lowered.count)
+        var lastWasDash = false
+
+        for scalar in lowered.unicodeScalars {
+            if ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar) || scalar == "_" {
+                output.unicodeScalars.append(scalar)
+                lastWasDash = false
+            } else if scalar == "-" || scalar == " " {
+                if !lastWasDash && !output.isEmpty {
+                    output.append("-")
+                    lastWasDash = true
+                }
+            }
         }
 
-        let targetLength = max(1, min(12, length))
-        var modulus: UInt64 = 1
-        for _ in 0..<targetLength {
-            modulus *= 36
+        let trimmed = output.trimmingCharacters(in: CharacterSet(charactersIn: "-_."))
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func base36Hash(_ data: Data, length: Int = 16) -> String {
+        let targetLength = max(1, length)
+        let alphabet = Array("0123456789abcdefghijklmnopqrstuvwxyz")
+        var bytes = Array(SHA256.hash(data: data))
+        var digits: [Character] = []
+        digits.reserveCapacity(64)
+
+        while bytes.contains(where: { $0 != 0 }) {
+            var remainder = 0
+            for index in bytes.indices {
+                let value = (remainder << 8) | Int(bytes[index])
+                bytes[index] = UInt8(value / 36)
+                remainder = value % 36
+            }
+            digits.append(alphabet[remainder])
         }
 
-        let encoded = String(value % modulus, radix: 36)
-        if encoded.count >= targetLength {
-            return String(encoded.suffix(targetLength))
+        if digits.isEmpty {
+            digits.append("0")
         }
-        return String(repeating: "0", count: targetLength - encoded.count) + encoded
+
+        let full = String(digits.reversed())
+        if full.count >= targetLength {
+            return String(full.suffix(targetLength))
+        }
+        return String(repeating: "0", count: targetLength - full.count) + full
     }
 
     func process(

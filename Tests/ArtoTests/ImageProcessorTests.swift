@@ -75,7 +75,7 @@ struct ImageProcessorTests {
         #expect(processed.mimeType == "image/jpeg")
         #expect(processed.width == 2048)
         #expect(processed.height == 1024)
-        #expect(processed.contentHash.count == 10)
+        #expect(processed.contentHash.count == 16)
         #expect(processed.contentHash.allSatisfy { ("0"..."9").contains($0) || ("a"..."z").contains($0) })
 
         let source = try #require(CGImageSourceCreateWithData(processed.data as CFData, nil))
@@ -104,7 +104,7 @@ struct ImageProcessorTests {
         #expect(processed.height == 1024)
     }
 
-    @Test("Generates deterministic 10-char Base36 object key with optional prefix")
+    @Test("Generates deterministic 16-char Base36 flat object key and supports custom slug")
     func testObjectKeyNaming() throws {
         let sample = Data("deterministic-payload".utf8)
         let otherSample = Data("different-payload".utf8)
@@ -112,7 +112,7 @@ struct ImageProcessorTests {
         let hashAgain = ImageProcessor.base36Hash(sample)
         let otherHash = ImageProcessor.base36Hash(otherSample)
 
-        #expect(hash.count == 10)
+        #expect(hash.count == 16)
         #expect(hash == hashAgain)
         #expect(hash != otherHash)
         #expect(hash.allSatisfy { ("0"..."9").contains($0) || ("a"..."z").contains($0) })
@@ -126,12 +126,12 @@ struct ImageProcessorTests {
             height: 100
         )
 
-        let fixedDate = try #require(ISO8601DateFormatter().date(from: "2026-12-31T04:00:00Z"))
-        let noPrefix = ImageProcessor.generateObjectKey(processed: processed, prefix: "", date: fixedDate)
-        #expect(noPrefix == "2026/12/\(hash).webp")
-
-        let withPrefix = ImageProcessor.generateObjectKey(processed: processed, prefix: "/blog/assets/", date: fixedDate)
-        #expect(withPrefix == "blog/assets/2026/12/\(hash).webp")
+        #expect(ImageProcessor.generateObjectKey(processed: processed, prefix: "") == "\(hash).webp")
+        #expect(ImageProcessor.generateObjectKey(processed: processed, prefix: "/blog/assets/") == "blog/assets/\(hash).webp")
+        #expect(ImageProcessor.generateObjectKey(processed: processed, prefix: "t") == "t/\(hash).webp")
+        #expect(ImageProcessor.generateObjectKey(processed: processed, prefix: "", customSlug: "Arto Cover!") == "arto-cover.webp")
+        #expect(ImageProcessor.generateObjectKey(processed: processed, prefix: "t", customSlug: "Demo Shot") == "t/demo-shot.webp")
+        #expect(ImageProcessor.sanitizeSlug("!!!") == nil)
     }
 
     @Test("GIF passthrough preserves original bytes")

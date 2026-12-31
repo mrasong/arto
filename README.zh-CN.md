@@ -14,7 +14,7 @@
   - 自动固化 EXIF 方向并按最大边长等比缩放（默认 `2048 px`）。
   - 通过 `ImageIO` 彻底剥离 EXIF / GPS / 相机信息等元数据。
   - 自动调用 Homebrew 的 `cwebp` 转换为 WebP；未安装时优雅降级为 PNG/JPEG。
-- **内容哈希去重命名**：对象 Key 格式为 `<optionalPrefix>/<YYYY>/<MM>/<base36_10>.<ext>`（SHA-256 派生的 10 位小写 Base36），重复上传同一图片自动幂等覆盖。
+- **内容哈希去重命名**：采用无日期扁平对象 Key `<optionalPrefix>/<base36_16>.<ext>`（SHA-256 派生的 16 位小写 Base36，约 82.7 bit 熵，与 [`temo`](https://github.com/mrasong/temo) 风格一致），跨月跨年全局去重。
 - **零第三方依赖**：仅使用 Apple 系统框架（`SwiftUI`、`AppKit`、`Foundation`、`CryptoKit`、`ImageIO`、`Security`、`UniformTypeIdentifiers`、`UserNotifications`、`ServiceManagement`），内置纯 `CryptoKit` AWS SigV4 签名实现。
 - **单二进制内置 CLI**：在「设置 → 命令行工具」中一键添加或移除 `/usr/local/bin/arto`，与菜单栏应用完全共用同一套配置、钥匙串密钥与上传历史。
 - **剪贴板与多格式输出**：支持 Finder 文件 URL、PNG 数据、macOS 截图 TIFF；一键切换 `URL`、`Markdown`、`HTML` 输出格式。
@@ -32,7 +32,14 @@ brew install webp
 
 ## 安装方式
 
-### 方式一：下载 Release DMG
+### 方式一：Homebrew（推荐）
+
+```bash
+brew tap mrasong/tap
+brew install --cask mrasong/tap/arto
+```
+
+### 方式二：下载 Release DMG
 
 前往 [Releases](https://github.com/mrasong/arto/releases) 下载对应架构的 DMG，双击打开后将 **Arto.app** 拖入 **Applications** 文件夹即可：
 
@@ -46,7 +53,7 @@ brew install webp
 > xattr -cr /Applications/Arto.app
 > ```
 
-### 方式二：从源码构建
+### 方式三：从源码构建
 
 需要 Swift 6.4+ 与 [`just`](https://github.com/casey/just)：
 
@@ -74,8 +81,11 @@ just install
 
 ```bash
 arto upload photo.png screenshot.jpg      # 预处理、上传并自动复制链接
+arto upload shot.png -t                   # 上传到 t/ 临时前缀（适合配合 R2 自动过期清理）
+arto upload cover.png --slug arto-cover   # 指定自定义文件名（仅限单文件上传）
 arto clipboard                            # 上传剪贴板图片（别名：clip）
-arto delete 2026/12/a1b2c3d4e5.webp       # 删除 R2 远端对象与本地记录（别名：rm）
+arto clip -t                              # 上传剪贴板图片到 t/ 临时前缀
+arto delete 9fe6iyrq4nohkmil.webp         # 删除 R2 远端对象与本地记录（别名：rm）
 arto history --limit 10                   # 查看最近上传记录（别名：ls）
 arto test                                 # 执行 .arto-probe 连接测试
 arto config                               # 查看非敏感配置与密钥状态
@@ -87,11 +97,15 @@ arto --help                               # 查看完整帮助
 | 参数 | 说明 |
 | --- | --- |
 | `-f, --format <url\|markdown\|html>` | 临时覆盖输出格式 |
-| `--prefix <path>` | 临时覆盖对象路径前缀（`upload`） |
+| `--prefix <path>` | 临时覆盖对象路径前缀（`upload` / `clipboard`） |
+| `-t, --tmp` | 临时上传至 `t/` 前缀（优先级高于 `--prefix`） |
+| `--slug <name>` | 指定自定义文件名（仅限单文件 `upload`） |
 | `--no-webp` | 跳过 WebP 转换（`upload`） |
 | `--no-copy` | 不自动复制到剪贴板 |
 | `-n, --limit <N>` | 限制历史记录输出条数（`history`） |
 | `--json` | 输出 JSON 格式，便于脚本处理 |
+
+> **小技巧：** 在 Cloudflare R2 控制台给 `t/` 前缀配置一条 Object Lifecycle Rule（例如 30 天自动删除），用 `-t` 上传的临时截图就会自动清理。
 
 ## 存储与隐私
 

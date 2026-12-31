@@ -25,6 +25,7 @@ struct ArtoCLITests {
             files: ["a.png", "b.jpg"],
             format: .html,
             prefix: "blog",
+            slug: nil,
             disableWebP: true,
             copyToClipboard: false,
             json: true
@@ -35,13 +36,27 @@ struct ArtoCLITests {
             files: ["shot.png"],
             format: nil,
             prefix: nil,
+            slug: nil,
             disableWebP: false,
             copyToClipboard: true,
             json: false
         ))
 
-        #expect(try ArtoCLI.parse(arguments: ["clip", "-f", "url"]) == .clipboard(format: .url, copyToClipboard: true, json: false))
-        #expect(try ArtoCLI.parse(arguments: ["rm", "2026/12/abc.webp", "--json"]) == .delete(keys: ["2026/12/abc.webp"], json: true))
+        // -t / --tmp overrides --prefix
+        let tmpUpload = try ArtoCLI.parse(arguments: ["upload", "cover.png", "--prefix", "blog", "-t", "--slug", "Arto Cover"])
+        #expect(tmpUpload == .upload(
+            files: ["cover.png"],
+            format: nil,
+            prefix: "t",
+            slug: "arto-cover",
+            disableWebP: false,
+            copyToClipboard: true,
+            json: false
+        ))
+
+        #expect(try ArtoCLI.parse(arguments: ["clip", "-f", "url"]) == .clipboard(format: .url, prefix: nil, copyToClipboard: true, json: false))
+        #expect(try ArtoCLI.parse(arguments: ["clip", "--prefix", "blog", "--tmp"]) == .clipboard(format: nil, prefix: "t", copyToClipboard: true, json: false))
+        #expect(try ArtoCLI.parse(arguments: ["rm", "abc.webp", "--json"]) == .delete(keys: ["abc.webp"], json: true))
         #expect(try ArtoCLI.parse(arguments: ["ls", "-n", "5"]) == .history(limit: 5, json: false))
         #expect(try ArtoCLI.parse(arguments: ["test"]) == .test)
         #expect(try ArtoCLI.parse(arguments: ["config", "--json"]) == .config(json: true))
@@ -56,6 +71,12 @@ struct ArtoCLITests {
         }
         #expect(throws: CLIParseError.missingArguments("Usage: arto upload <file...> [options]")) {
             _ = try ArtoCLI.parse(arguments: ["upload"])
+        }
+        #expect(throws: CLIParseError.missingArguments("--slug can only be used when uploading a single file.")) {
+            _ = try ArtoCLI.parse(arguments: ["upload", "a.png", "b.png", "--slug", "shared"])
+        }
+        #expect(throws: CLIParseError.invalidValue(flag: "--slug", value: "!!!")) {
+            _ = try ArtoCLI.parse(arguments: ["upload", "a.png", "--slug", "!!!"])
         }
         #expect(throws: CLIParseError.invalidValue(flag: "--format", value: "yaml")) {
             _ = try ArtoCLI.parse(arguments: ["clip", "--format", "yaml"])

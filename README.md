@@ -14,7 +14,7 @@ A lightweight, zero-dependency macOS menubar application (with a built-in CLI) w
   - Bakes EXIF orientation and downscales oversized images proportionally (`maxDimension`, default `2048 px`).
   - Strips EXIF / GPS / camera metadata via `ImageIO`.
   - Converts to WebP via Homebrew `cwebp` when available (graceful PNG/JPEG fallback).
-- **Content-Addressed Deduplication**: Objects are named `<optionalPrefix>/<YYYY>/<MM>/<base36_10>.<ext>` (10-char lowercase Base36 derived from SHA-256) so duplicate uploads overwrite the same key.
+- **Content-Addressed Deduplication**: Flat, date-free object keys `<optionalPrefix>/<base36_16>.<ext>` (16-char lowercase Base36 derived from SHA-256, ~82.7 bits entropy — matching [`temo`](https://github.com/mrasong/temo) style) so duplicate uploads overwrite the same key globally.
 - **Zero Third-Party Dependencies**: Uses only Apple system frameworks (`SwiftUI`, `AppKit`, `Foundation`, `CryptoKit`, `ImageIO`, `Security`, `UniformTypeIdentifiers`, `UserNotifications`, `ServiceManagement`) with custom AWS SigV4 signing.
 - **Built-in Single-Binary CLI**: Toggle installing or removing `/usr/local/bin/arto` directly inside **Settings → Command Line Tool**, sharing the exact same R2 config, Keychain credentials, and history.
 - **Clipboard & Output Formats**: Upload Finder file URLs, raw PNGs, or macOS TIFF screenshots; copy as `URL`, `Markdown`, or `HTML`.
@@ -32,7 +32,14 @@ brew install webp
 
 ## Installation
 
-### Option 1: Download Release DMG
+### Option 1: Homebrew (Recommended)
+
+```bash
+brew tap mrasong/tap
+brew install --cask mrasong/tap/arto
+```
+
+### Option 2: Download Release DMG
 
 Download the DMG matching your Mac from [Releases](https://github.com/mrasong/arto/releases), open it, and drag **Arto.app** into **Applications**:
 
@@ -46,7 +53,7 @@ Download the DMG matching your Mac from [Releases](https://github.com/mrasong/ar
 > xattr -cr /Applications/Arto.app
 > ```
 
-### Option 2: Build from Source
+### Option 3: Build from Source
 
 Requires Swift 6.4+ and [`just`](https://github.com/casey/just):
 
@@ -74,8 +81,11 @@ Enable the CLI from **Settings → Command Line Tool → Install to `/usr/local/
 
 ```bash
 arto upload photo.png screenshot.jpg      # Preprocess, upload, copy link to clipboard
+arto upload shot.png -t                   # Upload under t/ prefix (great with R2 lifecycle auto-delete)
+arto upload cover.png --slug arto-cover   # Custom filename slug (single file only)
 arto clipboard                            # Upload image from clipboard (alias: clip)
-arto delete 2026/12/a1b2c3d4e5.webp       # Delete object from R2 & local history (alias: rm)
+arto clip -t                              # Upload clipboard image under t/ prefix
+arto delete 9fe6iyrq4nohkmil.webp         # Delete object from R2 & local history (alias: rm)
 arto history --limit 10                   # List recent uploads (alias: ls)
 arto test                                 # Run .arto-probe connection check
 arto config                               # Show non-secret config & credential status
@@ -87,11 +97,15 @@ Common flags:
 | Flag | Description |
 | --- | --- |
 | `-f, --format <url\|markdown\|html>` | Override output format |
-| `--prefix <path>` | Override object key prefix (`upload`) |
+| `--prefix <path>` | Override object key prefix (`upload` / `clipboard`) |
+| `-t, --tmp` | Upload under `t/` prefix (overrides `--prefix`) |
+| `--slug <name>` | Custom filename slug (single-file `upload` only) |
 | `--no-webp` | Skip WebP conversion (`upload`) |
 | `--no-copy` | Do not copy result to clipboard |
 | `-n, --limit <N>` | Limit number of history records (`history`) |
 | `--json` | Output machine-readable JSON |
+
+> **Tip:** Set a Cloudflare R2 Object Lifecycle Rule on prefix `t/` (e.g. expire after 30 days) so temporary screenshots uploaded with `-t` clean themselves up automatically.
 
 ## Storage & Privacy
 
