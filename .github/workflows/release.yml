@@ -17,7 +17,7 @@ permissions:
 jobs:
   release:
     name: Build & Release DMGs (arm64 / x86_64 / universal)
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - name: Checkout repository
@@ -35,6 +35,9 @@ jobs:
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "tag=v${VERSION}" >> "${GITHUB_OUTPUT}"
           plutil -replace CFBundleShortVersionString -string "${VERSION}" Resources/Info.plist
+
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
 
       - name: Show toolchain
         run: |
