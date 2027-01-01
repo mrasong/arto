@@ -16,7 +16,7 @@ A lightweight, zero-dependency macOS menubar application (with a built-in CLI) w
   - Converts to WebP via Homebrew `cwebp` when available (graceful PNG/JPEG fallback).
 - **Content-Addressed Deduplication**: Flat, date-free object keys `<optionalPrefix>/<base36_16>.<ext>` (16-char lowercase Base36 derived from SHA-256, ~82.7 bits entropy — matching [`temo`](https://github.com/mrasong/temo) style) so duplicate uploads overwrite the same key globally.
 - **Zero Third-Party Dependencies**: Uses only Apple system frameworks (`SwiftUI`, `AppKit`, `Foundation`, `CryptoKit`, `ImageIO`, `Security`, `UniformTypeIdentifiers`, `UserNotifications`, `ServiceManagement`) with custom AWS SigV4 signing.
-- **Built-in Single-Binary CLI**: Toggle installing or removing `/usr/local/bin/arto` directly inside **Settings → Command Line Tool**, sharing the exact same R2 config, Keychain credentials, and history.
+- **Built-in Single-Binary CLI**: Automatically detects and manages `/opt/homebrew/bin/arto` and `/usr/local/bin/arto` inside **Settings → Command Line Tool** (including symlinks created by Homebrew Cask), sharing the exact same R2 config, Keychain credentials, and history.
 - **Clipboard & Output Formats**: Upload Finder file URLs, raw PNGs, or macOS TIFF screenshots; copy as `URL`, `Markdown`, or `HTML`.
 - **Live Bilingual UI**: Switch between Follow System, English, and Simplified Chinese (`简体中文`) instantaneously without restarting.
 - **Local History & Remote Delete**: Stores the last 50 uploads locally with one-click re-copy and remote R2 deletion.
@@ -77,7 +77,7 @@ just install
 
 ## CLI Usage
 
-Enable the CLI from **Settings → Command Line Tool → Install to `/usr/local/bin`**, then run:
+Homebrew Cask automatically links `/opt/homebrew/bin/arto` (Apple Silicon) or `/usr/local/bin/arto` (Intel). For DMG or source builds, enable the CLI from **Settings → Command Line Tool** (Arto automatically detects and manages both paths, including removing links across both locations), then run:
 
 ```bash
 arto upload photo.png screenshot.jpg      # Preprocess, upload, copy link to clipboard

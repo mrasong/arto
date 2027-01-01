@@ -1,3 +1,4 @@
+import AppKit
 import ServiceManagement
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @State private var language: AppLanguage = .system
     @State private var launchAtLogin = false
     @State private var cliStatus: CLIInstallStatus = CLIInstaller().status()
+    @State private var cliWatcher = CLIPathWatcher()
     @State private var isUpdatingCLI = false
     @State private var cliMessage: String?
     @State private var cliError: String?
@@ -27,6 +29,10 @@ struct SettingsView: View {
 
     private var l10n: L10n {
         L10n(language: language)
+    }
+
+    private var cliDirectory: String {
+        URL(fileURLWithPath: cliStatus.linkPath).deletingLastPathComponent().path
     }
 
     private var cwebpPath: String? {
@@ -149,7 +155,7 @@ struct SettingsView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(l10n.cliPathLabel)
-                        Text(cliInstaller.linkPath)
+                        Text(cliStatus.linkPath)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
@@ -186,8 +192,8 @@ struct SettingsView: View {
                         .foregroundStyle(.green)
                 }
 
-                if case .conflict = cliStatus {
-                    Text(l10n.cliConflictHint)
+                if case .conflict(let conflictPath) = cliStatus {
+                    Text(l10n.cliConflictHint(conflictPath))
                         .font(.system(size: 11))
                         .foregroundStyle(.red)
                 } else if !cliInstaller.isRunningFromApplications {
@@ -250,7 +256,18 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 500, height: 620)
-        .onAppear(perform: loadCurrentValues)
+        .onAppear {
+            loadCurrentValues()
+            startCLIWatcher()
+        }
+        .onDisappear {
+            cliWatcher.stop()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !isUpdatingCLI {
+                cliStatus = cliInstaller.status()
+            }
+        }
     }
 
     @ViewBuilder
@@ -279,13 +296,13 @@ struct SettingsView: View {
     private var cliActionButtons: some View {
         switch cliStatus {
         case .notInstalled:
-            Button(l10n.cliInstallButton) {
+            Button(l10n.cliInstallButton(directory: cliDirectory)) {
                 runCLIAction(isInstall: true)
             }
             .buttonStyle(.bordered)
             .disabled(isUpdatingCLI)
         case .installed:
-            Button(l10n.cliRemoveButton, role: .destructive) {
+            Button(l10n.cliRemoveButton(directory: cliDirectory), role: .destructive) {
                 runCLIAction(isInstall: false)
             }
             .buttonStyle(.bordered)
@@ -297,13 +314,22 @@ struct SettingsView: View {
             .buttonStyle(.bordered)
             .disabled(isUpdatingCLI)
 
-            Button(l10n.cliRemoveButton, role: .destructive) {
+            Button(l10n.cliRemoveButton(directory: cliDirectory), role: .destructive) {
                 runCLIAction(isInstall: false)
             }
             .buttonStyle(.bordered)
             .disabled(isUpdatingCLI)
         case .conflict:
             EmptyView()
+        }
+    }
+
+    private func startCLIWatcher() {
+        let installer = cliInstaller
+        cliWatcher.start(watchingPaths: installer.searchPaths) {
+            if !isUpdatingCLI {
+                cliStatus = installer.status()
+            }
         }
     }
 
@@ -319,18 +345,23 @@ struct SettingsView: View {
                 isUpdatingCLI = false
             }
             do {
-                try await Task.detached(priority: .userInitiated) {
-                    if isInstall {
+                if isInstall {
+                    let installedPath = try await Task.detached(priority: .userInitiated) {
                         try installer.installOrUpdate()
-                    } else {
+                    }.value
+                    cliMessage = l10n.cliInstallSuccess(installedPath)
+                } else {
+                    let removedPaths = try await Task.detached(priority: .userInitiated) {
                         try installer.remove()
+                    }.value
+                    if !removedPaths.isEmpty {
+                        cliMessage = l10n.cliRemoveSuccess(removedPaths)
                     }
-                }.value
-                cliMessage = isInstall ? l10n.cliInstallSuccess : l10n.cliRemoveSuccess
+                }
             } catch CLIInstallerError.cancelled {
                 cliError = l10n.cliCancelled
-            } catch CLIInstallerError.conflict {
-                cliError = l10n.cliConflictHint
+            } catch CLIInstallerError.conflict(let conflictPath) {
+                cliError = l10n.cliConflictHint(conflictPath)
             } catch {
                 cliError = error.localizedDescription
             }

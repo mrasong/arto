@@ -16,7 +16,7 @@
   - 自动调用 Homebrew 的 `cwebp` 转换为 WebP；未安装时优雅降级为 PNG/JPEG。
 - **内容哈希去重命名**：采用无日期扁平对象 Key `<optionalPrefix>/<base36_16>.<ext>`（SHA-256 派生的 16 位小写 Base36，约 82.7 bit 熵，与 [`temo`](https://github.com/mrasong/temo) 风格一致），跨月跨年全局去重。
 - **零第三方依赖**：仅使用 Apple 系统框架（`SwiftUI`、`AppKit`、`Foundation`、`CryptoKit`、`ImageIO`、`Security`、`UniformTypeIdentifiers`、`UserNotifications`、`ServiceManagement`），内置纯 `CryptoKit` AWS SigV4 签名实现。
-- **单二进制内置 CLI**：在「设置 → 命令行工具」中一键添加或移除 `/usr/local/bin/arto`，与菜单栏应用完全共用同一套配置、钥匙串密钥与上传历史。
+- **单二进制内置 CLI**：在「设置 → 命令行工具」中自动检测并管理 `/opt/homebrew/bin/arto` 与 `/usr/local/bin/arto`（兼容 Homebrew Cask 创建的软链接），与菜单栏应用完全共用同一套配置、钥匙串密钥与上传历史。
 - **剪贴板与多格式输出**：支持 Finder 文件 URL、PNG 数据、macOS 截图 TIFF；一键切换 `URL`、`Markdown`、`HTML` 输出格式。
 - **实时中英文切换**：支持跟随系统 / 简体中文 / English，切换后立即生效，无需重启。
 - **本地历史与远端删除**：本地保存最近 50 条记录，点击即可重新复制链接，或一键同步删除 R2 远端对象。
@@ -77,7 +77,7 @@ just install
 
 ## CLI 用法
 
-在「设置 → 命令行工具 → 添加到 `/usr/local/bin`」启用后，即可在终端直接使用：
+通过 Homebrew Cask 安装时会自动链接到 `/opt/homebrew/bin/arto`（Apple Silicon）或 `/usr/local/bin/arto`（Intel）。如果是 DMG 或源码安装，可在「设置 → 命令行工具」中一键添加或移除（会自动检测并管理这两个路径，移除时会一并清理多处软链接），然后在终端直接使用：
 
 ```bash
 arto upload photo.png screenshot.jpg      # 预处理、上传并自动复制链接

@@ -207,20 +207,22 @@ struct L10n: Sendable {
     var cliStatusConflict: String {
         t(zh: "路径冲突", en: "Path conflict")
     }
-    var cliInstallButton: String {
-        t(zh: "添加到 /usr/local/bin", en: "Install to /usr/local/bin")
+    func cliInstallButton(directory: String) -> String {
+        t(zh: "添加到 \(directory)", en: "Install to \(directory)")
     }
     var cliUpdateButton: String {
         t(zh: "更新链接", en: "Update Symlink")
     }
-    var cliRemoveButton: String {
-        t(zh: "从 /usr/local/bin 移除", en: "Remove from /usr/local/bin")
+    func cliRemoveButton(directory: String) -> String {
+        t(zh: "从 \(directory) 移除", en: "Remove from \(directory)")
     }
-    var cliInstallSuccess: String {
-        t(zh: "已安装 CLI：/usr/local/bin/arto", en: "Installed CLI at /usr/local/bin/arto")
+    func cliInstallSuccess(_ path: String) -> String {
+        t(zh: "已安装 CLI：\(path)", en: "Installed CLI at \(path)")
     }
-    var cliRemoveSuccess: String {
-        t(zh: "已从 /usr/local/bin 移除 CLI", en: "Removed CLI from /usr/local/bin")
+    func cliRemoveSuccess(_ paths: [String]) -> String {
+        let joinedZh = paths.joined(separator: "、")
+        let joinedEn = paths.joined(separator: ", ")
+        return t(zh: "已移除 CLI：\(joinedZh)", en: "Removed CLI: \(joinedEn)")
     }
     var cliCancelled: String {
         t(zh: "已取消操作。", en: "Operation cancelled.")
@@ -231,10 +233,10 @@ struct L10n: Sendable {
             en: "Running outside /Applications. Click Update Symlink after running just install."
         )
     }
-    var cliConflictHint: String {
+    func cliConflictHint(_ path: String) -> String {
         t(
-            zh: "/usr/local/bin/arto 已存在非 Arto 文件，为安全起见未做修改。",
-            en: "A non-Arto file already exists at /usr/local/bin/arto; left untouched for safety."
+            zh: "\(path) 已存在非 Arto 文件，为安全起见未做修改。",
+            en: "A non-Arto file already exists at \(path); left untouched for safety."
         )
     }
     var cliUsageHint: String {
